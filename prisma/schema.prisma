@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  CREATED
+  PAYMENT_PENDING
+  PAYMENT_PROCESSING
+  PAID
+  PAYMENT_FAILED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+}
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  sku       String   @unique
+  name      String
+  price     Decimal  @db.Decimal(10,2)
+  stock     Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderItems OrderItem[]
+
+  @@index([sku])
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  orderNumber String      @unique
+  status      OrderStatus
+  totalAmount Decimal     @db.Decimal(10,2)
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  items        OrderItem[]
+  payments     Payment[]
+
+  @@index([status])
+}
+
+model OrderItem {
+  id         Int      @id @default(autoincrement())
+
+  orderId    Int
+  productId  Int
+
+  quantity   Int
+
+  unitPrice  Decimal  @db.Decimal(10,2)
+  subtotal   Decimal  @db.Decimal(10,2)
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Payment {
+  id             Int            @id @default(autoincrement())
+
+  orderId        Int
+
+  status         PaymentStatus
+
+  attemptNumber  Int
+
+  scenario       String?
+  failureReason  String?
+
+  processedAt    DateTime?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  order          Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([status])
+}
